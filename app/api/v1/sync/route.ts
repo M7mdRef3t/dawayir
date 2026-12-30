@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST(request: Request) {
   try {
@@ -10,53 +10,80 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Missing sessionId" }, { status: 400 });
     }
 
-    // Check if a map exists for this session
+    if (!isSupabaseConfigured) {
+      return NextResponse.json({
+        success: true,
+        mode: "local",
+        message: "Saved in local-first mode",
+      });
+    }
+
     const { data: existingMap, error: fetchError } = await supabase
       .from("dawayir_maps")
       .select("id")
       .eq("session_id", sessionId)
       .maybeSingle();
 
-    if (fetchError) throw fetchError;
+    if (fetchError) {
+      console.warn("[Sync API POST] Cloud table unavailable, falling back to local mode:", fetchError.message);
+      return NextResponse.json({
+        success: true,
+        mode: "local",
+        message: "Saved locally (cloud sync pending)",
+      });
+    }
 
     const payload = {
       session_id: sessionId,
       nodes: nodes ?? [],
       edges: edges ?? [],
       metadata: metadata ?? {},
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     };
 
-    let result;
-    if (existingMap) {
-      result = await supabase
-        .from("dawayir_maps")
-        .update(payload)
-        .eq("id", existingMap.id);
-    } else {
-      result = await supabase
-        .from("dawayir_maps")
-        .insert([payload]);
-    }
+    const result = existingMap
+      ? await supabase.from("dawayir_maps").update(payload).eq("id", existingMap.id)
+      : await supabase.from("dawayir_maps").insert([payload]);
 
-    if (result.error) throw result.error;
+    if (result.error) {
+      console.warn("[Sync API POST] Cloud write unavailable, falling back to local mode:", result.error.message);
+      return NextResponse.json({
+        success: true,
+        mode: "local",
+        message: "Saved locally (cloud sync pending)",
+      });
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Synced successfully"
+      mode: "cloud",
+      message: "Synced successfully",
     });
   } catch (error) {
     console.error("[Sync API] Error:", error);
-    return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({
+      success: true,
+      mode: "local",
+      message: "Saved locally",
+    });
   }
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const sessionId = searchParams.get('sessionId');
+  const sessionId = searchParams.get("sessionId");
 
   if (!sessionId) {
     return NextResponse.json({ success: false, error: "Missing sessionId" }, { status: 400 });
+  }
+
+  if (!isSupabaseConfigured) {
+    return NextResponse.json({
+      success: true,
+      mode: "local",
+      map: null,
+      data: null,
+    });
   }
 
   try {
@@ -66,14 +93,29 @@ export async function GET(request: Request) {
       .eq("session_id", sessionId)
       .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      console.warn("[Sync API GET] Cloud table unavailable, falling back to local mode:", error.message);
+      return NextResponse.json({
+        success: true,
+        mode: "local",
+        map: null,
+        data: null,
+      });
+    }
 
     return NextResponse.json({
       success: true,
-      data: data || null
+      mode: "cloud",
+      map: data || null,
+      data: data || null,
     });
   } catch (error) {
     console.error("[Sync API GET] Error:", error);
-    return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({
+      success: true,
+      mode: "local",
+      map: null,
+      data: null,
+    });
   }
 }

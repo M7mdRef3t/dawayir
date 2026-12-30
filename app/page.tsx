@@ -72,7 +72,7 @@ export default function HomePage() {
   // State for legacy UI structure
   const [sessionId, setSessionId] = useState<string>("");
 
-  // Load session & initial map
+  // Load session & initial map (local-first + cloud sync)
   useEffect(() => {
     let sid = localStorage.getItem("dw_session");
     if (!sid) {
@@ -81,25 +81,51 @@ export default function HomePage() {
     }
     setSessionId(sid);
 
+    try {
+      const cached = localStorage.getItem("dw_graph_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+          setGraph(parsed);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     fetch(`/api/v1/sync?sessionId=${sid}`)
       .then(res => res.json())
-      .then(data => {
-        if (data.success && data.map && data.map.nodes?.length > 0) {
-          setGraph(data.map);
+      .then(payload => {
+        const remoteMap = payload?.map || payload?.data;
+        if (payload?.success && remoteMap && Array.isArray(remoteMap.nodes) && remoteMap.nodes.length > 0) {
+          setGraph(prev => ({
+            ...prev,
+            nodes: remoteMap.nodes,
+            edges: remoteMap.edges || prev.edges,
+          }));
         }
       })
-      .catch(console.error);
+      .catch(() => {
+        // Local-first fallback already active
+      });
   }, []);
 
-  // Sync back to DB on change (debounce)
+  // Save locally immediately & sync back to DB on change (debounce)
   useEffect(() => {
     if (!sessionId || graph.nodes.length === 0) return;
+    try {
+      localStorage.setItem("dw_graph_v1", JSON.stringify(graph));
+    } catch {
+      // Ignore storage errors
+    }
     const timeout = setTimeout(() => {
       fetch("/api/v1/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId, nodes: graph.nodes, edges: graph.edges })
-      }).catch(console.error);
+      }).catch(() => {
+        // Local-first state preserved
+      });
     }, 1500);
     return () => clearTimeout(timeout);
   }, [graph, sessionId]);
@@ -421,19 +447,101 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Alrehla Ecosystem Bridge */}
+      <section id="ecosystem" className="section">
+        <div className="container">
+          <h2 className="section__title">منظومة الرحلة المتكاملة</h2>
+          <p className="section__desc">
+            دواير ليست أداة منفصلة — اربط خريطتك اليومية بأدوات الوعي وحماية النوم وإدارة فرق العمل عن بُعد.
+          </p>
+          <div className="features">
+            <div className="feature-card">
+              <div className="feature-card__icon">⚡</div>
+              <h3 className="feature-card__title">خريطة طاقتك (١٠ دقايق)</h3>
+              <p className="feature-card__desc" style={{ marginBottom: 16 }}>
+                عايز اختبار سريع بالعامية المصرية يقيس مؤشر الإرهاق ويطلعلك صورة ستوري بدون أسامي؟
+              </p>
+              <a
+                href="https://taqa.alrehla.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn--ghost"
+                style={{ padding: "8px 16px", fontSize: 13 }}
+              >
+                افتح خريطة طاقتك ↗
+              </a>
+            </div>
+
+            <div className="feature-card">
+              <div className="feature-card__icon">🌙</div>
+              <h3 className="feature-card__title">بروتوكول إغلاق اليوم (٣٠ ليلة)</h3>
+              <p className="feature-card__desc" style={{ marginBottom: 16 }}>
+                الدائرة الحمراء بتسحب نومك؟ نظام ٣ دقايق قبل النوم + ١٠ رسائل صوتية + لوحة ٣٠ ليلة جاهزة الآن.
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <a
+                  href="https://payhip.com/b/J2lkA"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn--primary"
+                  style={{ padding: "8px 16px", fontSize: 13 }}
+                >
+                  احصل عليه الآن — $17 ↗
+                </a>
+                <a
+                  href="https://night.alrehla.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn--ghost"
+                  style={{ padding: "8px 14px", fontSize: 13 }}
+                >
+                  night.alrehla.app ↗
+                </a>
+              </div>
+            </div>
+
+            <div className="feature-card">
+              <div className="feature-card__icon">🏢</div>
+              <h3 className="feature-card__title">للشركات والـ HR — منصة رواق</h3>
+              <p className="feature-card__desc" style={{ marginBottom: 16 }}>
+                ادمج ذكاء العلاقات ومنع الاحتراق الوظيفي داخل فريقك عن بُعد مع EOR وإدارة العمليات في رواق.
+              </p>
+              <a
+                href="https://rawaq.alrehla.app/remote-ops"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn--ghost"
+                style={{ padding: "8px 16px", fontSize: 13 }}
+              >
+                استكشف رواق للشركات ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* CTA */}
       <section className="cta">
         <div className="container">
           <h2 className="cta__title">ارسم عالمك.</h2>
-          <p className="cta__desc">انضم لقائمة الانتظار للحصول على تطبيق "دواير" الكامل والوصول للـ API.</p>
-          <a href="mailto:dawayir@alrehla.app" className="btn btn--primary">اطلب دخولاً مبكراً ←</a>
+          <p className="cta__desc">تصفّح التوثيق الكامل، أو تابع رحلتك اليومية من داخل الدار، أو اطلب دخولاً مبكراً للـ API.</p>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            <a href="/docs" className="btn btn--primary">توثيق الـ SDK والـ API ←</a>
+            <a href="https://alrehla.app/#hub" target="_blank" rel="noopener noreferrer" className="btn btn--ghost">افتح الدار (Alrehla Hub) ↗</a>
+            <a href="mailto:dawayir@alrehla.app" className="btn btn--ghost">اطلب دخولاً مبكراً</a>
+          </div>
         </div>
       </section>
 
       {/* Footer */}
       <footer className="footer">
         <div className="container">
-          <p>دواير — منتج من <a href="https://alrehla.app">الرحلة (Alrehla)</a> · © {new Date().getFullYear()}</p>
+          <p>
+            دواير — منتج من <a href="https://alrehla.app/#hub">الرحلة (Alrehla)</a> ·{" "}
+            <a href="https://taqa.alrehla.app/">خريطة طاقتك</a> ·{" "}
+            <a href="https://night.alrehla.app/">بروتوكول الليل</a> ·{" "}
+            <a href="https://rawaq.alrehla.app/">رواق (RAWAQ)</a> · © {new Date().getFullYear()}
+          </p>
         </div>
       </footer>
     </>
