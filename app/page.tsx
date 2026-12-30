@@ -343,9 +343,9 @@ export default function HomePage() {
             if (!node) return null;
             return (
               <div style={{
-                maxWidth: 400, margin: '0 auto 24px', padding: 20, borderRadius: 'var(--dw-radius)',
+                maxWidth: 460, margin: '0 auto 24px', padding: 20, borderRadius: 'var(--dw-radius)',
                 background: 'var(--dw-bg-card)', border: '1px solid var(--dw-border)',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap',
               }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>{node.label}</div>
@@ -353,16 +353,30 @@ export default function HomePage() {
                     الدائرة: <span style={{ color: ringColors[node.ring] }}>{node.ring === "green" ? "آمنة" : node.ring === "yellow" ? "غير مستقرة" : "مستنزفة"}</span> · النتيجة: {node.score}
                   </div>
                 </div>
-                <button
-                  onClick={() => removeNode(node.id)}
-                  style={{
-                    padding: '8px 16px', borderRadius: 12, fontSize: 12, fontWeight: 600,
-                    background: 'hsla(0,75%,55%,0.12)', color: 'var(--dw-red)',
-                    border: '1px solid hsla(0,75%,55%,0.2)', cursor: 'pointer',
-                  }}
-                >
-                  حذف
-                </button>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <a
+                    href={`https://masarat.alrehla.app/?person=${encodeURIComponent(node.label)}&zone=${node.ring}&contact=${node.ring === "red" ? "high" : node.ring === "yellow" ? "medium" : "low"}&from=dawayir`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      padding: '8px 14px', borderRadius: 12, fontSize: 12, fontWeight: 700,
+                      background: 'hsla(170,70%,45%,0.14)', color: 'hsl(170,70%,60%)',
+                      border: '1px solid hsla(170,70%,45%,0.35)', textDecoration: 'none',
+                    }}
+                  >
+                    خطة تعافي في مسارات ↗
+                  </a>
+                  <button
+                    onClick={() => removeNode(node.id)}
+                    style={{
+                      padding: '8px 16px', borderRadius: 12, fontSize: 12, fontWeight: 600,
+                      background: 'hsla(0,75%,55%,0.12)', color: 'var(--dw-red)',
+                      border: '1px solid hsla(0,75%,55%,0.2)', cursor: 'pointer',
+                    }}
+                  >
+                    حذف
+                  </button>
+                </div>
               </div>
             );
           })()}
@@ -501,6 +515,23 @@ export default function HomePage() {
             </div>
 
             <div className="feature-card">
+              <div className="feature-card__icon">🧭</div>
+              <h3 className="feature-card__title">مسارات — خطط تعافي وحدود</h3>
+              <p className="feature-card__desc" style={{ marginBottom: 16 }}>
+                حوّل نتائج دوائرك إلى خطة عملية لمدة 4 أسابيع من بين 5 مسارات متكيّفة مع أوامر ذكاء اصطناعي جاهزة.
+              </p>
+              <a
+                href="https://masarat.alrehla.app/?from=dawayir"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn--ghost"
+                style={{ padding: "8px 16px", fontSize: 13 }}
+              >
+                افتح مسارات ↗
+              </a>
+            </div>
+
+            <div className="feature-card">
               <div className="feature-card__icon">🏢</div>
               <h3 className="feature-card__title">للشركات والـ HR — منصة رواق</h3>
               <p className="feature-card__desc" style={{ marginBottom: 16 }}>
@@ -538,6 +569,7 @@ export default function HomePage() {
         <div className="container">
           <p>
             دواير — منتج من <a href="https://alrehla.app/#hub">الرحلة (Alrehla)</a> ·{" "}
+            <a href="https://masarat.alrehla.app/">مسارات</a> ·{" "}
             <a href="https://taqa.alrehla.app/">خريطة طاقتك</a> ·{" "}
             <a href="https://night.alrehla.app/">بروتوكول الليل</a> ·{" "}
             <a href="https://rawaq.alrehla.app/">رواق (RAWAQ)</a> · © {new Date().getFullYear()}
